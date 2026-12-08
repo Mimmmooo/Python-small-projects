@@ -92,6 +92,19 @@ class ExpenseCategoryTests(unittest.TestCase):
         self.assertIn("75.00 BDT", report)
 
 
+    def test_rejects_invalid_participant_count_and_names(self):
+        for people in (0, -1, 1.5, True, 10001):
+            with self.subTest(people=people):
+                with self.assertRaises(ValueError):
+                    expense_data_by_category([("Rent", Decimal("10.00"))], people)
+        invalid_names = [["A", "a"], ["A", ""], ["A" * 61, "B"], ["A"]]
+        for names in invalid_names:
+            with self.subTest(names=names):
+                with self.assertRaises(ValueError):
+                    expense_data_by_category(
+                        [("Rent", Decimal("10.00"))], 2, names
+                    )
+
     def test_original_json_fields_remain_available(self):
         result = expense_data_by_category(
             [
