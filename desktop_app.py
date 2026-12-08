@@ -427,7 +427,7 @@ class ProjectApp(tk.Tk):
         core_names = {"rent", "food", "electricity"}
         extra_categories = [item for item in row.get("categories", []) if item.get("name", "").casefold() not in core_names]
         if extra_categories:
-            self.extra_expenses_input.insert("1.0", "\\n".join(f'{item["name"]}, {item["amount"]}' for item in extra_categories))
+            self.extra_expenses_input.insert("1.0", "\n".join(f'{item["name"]}, {item["amount"]}' for item in extra_categories))
         self.contribution_input.delete("1.0", "end")
         participants = row.get("settlement", {}).get("participants", [])
         if participants:
