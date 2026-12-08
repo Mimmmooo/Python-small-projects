@@ -92,5 +92,21 @@ class ExpenseCategoryTests(unittest.TestCase):
         self.assertIn("75.00 BDT", report)
 
 
+    def test_original_json_fields_remain_available(self):
+        result = expense_data_by_category(
+            [
+                ("Rent", Decimal("100.00")),
+                ("Food", Decimal("20.00")),
+                ("Electricity", Decimal("10.00")),
+                ("Internet", Decimal("5.00")),
+            ],
+            1,
+        )
+        self.assertEqual(result["rent"], "100.00")
+        self.assertEqual(result["food"], "20.00")
+        self.assertEqual(result["electricity"], "10.00")
+        self.assertEqual(result["total"], "135.00")
+
+
 if __name__ == "__main__":
     unittest.main()
