@@ -275,6 +275,7 @@ class ProjectApp(tk.Tk):
                     raise ValueError(f"Additional expense line {line_number}: use Category, amount.")
                 categories.append((parts[0].strip(), parse_amount(parts[1].strip())))
             result = expense_data_by_category(categories, people)
+            result.update({name.casefold(): f"{amount:.2f}" for name, amount in categories if name.casefold() in {"rent", "food", "electricity"}})
         except (ValueError, OverflowError) as exc:
             messagebox.showerror("Invalid expense", str(exc), parent=self)
             return
@@ -518,8 +519,9 @@ class ProjectApp(tk.Tk):
             with open(path, "w", newline="", encoding="utf-8") as stream:
                 writer = csv.writer(stream)
                 writer.writerow(["Category", "Amount"])
-                for key in ("rent", "food", "electricity", "total"):
-                    writer.writerow([key.title(), self.last_expense[key]])
+                for category in self.last_expense.get("categories", []):
+                    writer.writerow([_spreadsheet_safe(category["name"]), category["amount"]])
+                writer.writerow(["Total", self.last_expense["total"]])
                 writer.writerow([])
                 writer.writerow(["Participant", "Paid", "Fair share", "Net balance"])
                 settlement = self.last_expense.get("settlement", {})
