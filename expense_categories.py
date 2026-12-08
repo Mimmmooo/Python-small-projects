@@ -72,13 +72,28 @@ def expense_data_by_category(
     participant_names: list[str] | None = None,
 ) -> dict:
     """Return category totals and an exact-cent equal split."""
-    from rent_calculator import _validate_names, _validate_people, split_expenses
-
     categories = normalize_expenses(expenses)
-    people = _validate_people(people)
-    names = _validate_names(participant_names, people)
+    if isinstance(people, bool) or not isinstance(people, int) or not 1 <= people <= 10000:
+        raise ValueError("Number of people must be a whole number from 1 to 10,000.")
+    if participant_names is None:
+        names = [f"Person {index}" for index in range(1, people + 1)]
+    else:
+        if len(participant_names) != people:
+            raise ValueError(f"Provide exactly {people} participant names.")
+        names = [name.strip() if isinstance(name, str) else "" for name in participant_names]
+        if any(not name for name in names):
+            raise ValueError("Participant names must be non-empty text.")
+        if any(len(name) > 60 for name in names):
+            raise ValueError("Participant names cannot exceed 60 characters.")
+        if len({name.casefold() for name in names}) != len(names):
+            raise ValueError("Participant names must be unique.")
     total = sum((amount for _, amount in categories), Decimal("0.00"))
-    shares = split_expenses(total, Decimal("0.00"), Decimal("0.00"), people)
+    total_cents = int(total * 100)
+    base, remainder = divmod(total_cents, people)
+    shares = [
+        Decimal(base + (1 if index < remainder else 0)) / 100
+        for index in range(people)
+    ]
     result = {
         "categories": [
             {"name": name, "amount": f"{amount:.2f}"}
