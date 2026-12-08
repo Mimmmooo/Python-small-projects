@@ -79,7 +79,7 @@ def expense_data_by_category(
     names = _validate_names(participant_names, people)
     total = sum((amount for _, amount in categories), Decimal("0.00"))
     shares = split_expenses(total, Decimal("0.00"), Decimal("0.00"), people)
-    return {
+    result = {
         "categories": [
             {"name": name, "amount": f"{amount:.2f}"}
             for name, amount in categories
@@ -92,6 +92,11 @@ def expense_data_by_category(
             for name, share in zip(names, shares)
         ],
     }
+    # Keep the original JSON keys available for the built-in categories.
+    for name, amount in categories:
+        if name.casefold() in {"rent", "food", "electricity"}:
+            result[name.casefold()] = f"{amount:.2f}"
+    return result
 
 
 def expense_report_by_category(
