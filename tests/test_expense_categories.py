@@ -105,6 +105,31 @@ class ExpenseCategoryTests(unittest.TestCase):
                         [("Rent", Decimal("10.00"))], 2, names
                     )
 
+    def test_existing_cli_accepts_repeatable_custom_expenses(self):
+        import contextlib
+        import io
+        import json
+        from rent_calculator import main
+
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = main([
+                "--rent", "100", "--food", "20", "--electricity", "10",
+                "--people", "2", "--expense", "Internet=50",
+                "--expense", "Gas=20", "--json",
+            ])
+        self.assertEqual(status, 0)
+        data = json.loads(output.getvalue())
+        self.assertEqual(data["total"], "200.00")
+        self.assertEqual(data["rent"], "100.00")
+        self.assertEqual(
+            data["categories"][-2:],
+            [
+                {"name": "Internet", "amount": "50.00"},
+                {"name": "Gas", "amount": "20.00"},
+            ],
+        )
+
     def test_original_json_fields_remain_available(self):
         result = expense_data_by_category(
             [
