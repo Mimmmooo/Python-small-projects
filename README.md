@@ -48,6 +48,16 @@ Interactive mode accepts multiple searches until you type `q`, `quit`, or `exit`
 
 ### Expense calculator
 
+The standard rent, food and electricity fields remain available. Add any number of extra categories with repeatable `--expense NAME=AMOUNT` options:
+
+```bash
+python rent_calculator.py --rent 6500 --food 2250.50 --electricity 499.50 --people 3 --currency BDT --expense Internet=800 --expense Gas=450 --expense Water=250
+python rent_calculator.py --rent 6500 --food 2250.50 --electricity 499.50 --people 3 --expense Internet=800 --expense Gas=450 --json
+```
+
+Category names must be unique (case-insensitive), non-empty and no longer than 60 characters. Up to 100 categories are supported. Every amount uses exact two-decimal arithmetic, and the combined total keeps the calculator's existing maximum. JSON output includes a `categories` array containing each category name and amount.
+
+
 ```bash
 python rent_calculator.py
 python rent_calculator.py --rent 6500 --food 2250.50 --electricity 499.50 --people 3
