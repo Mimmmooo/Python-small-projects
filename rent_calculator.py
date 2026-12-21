@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import argparse
 import json
+from expense_categories import (
+    expense_data_by_category, expense_report_by_category, parse_category_expense,
+)
 from decimal import Decimal, InvalidOperation, localcontext
 
 CENT = Decimal("0.01")
@@ -173,6 +176,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--people", type=int, help="Number of people sharing costs")
     parser.add_argument("--names", help="Comma-separated participant names, in split order")
     parser.add_argument("--currency", default="", help="Currency label, e.g. BDT, USD or EUR")
+    parser.add_argument("--expense", action="append", default=[], metavar="NAME=AMOUNT", help="Add a category (repeatable), e.g. Internet=800")
     parser.add_argument("--json", action="store_true", help="Output machine-readable JSON")
     args = parser.parse_args(argv)
 
@@ -183,6 +187,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("Provide --rent, --food, --electricity and --people together, or use interactive mode.")
     if args.names and args.people is None:
         parser.error("--names requires the four expense options.")
+    if args.expense and not all(value is not None for value in values):
+        parser.error("--expense requires --rent, --food, --electricity and --people.")
 
     if all(value is not None for value in values):
         try:
@@ -191,19 +197,21 @@ def main(argv: list[str] | None = None) -> int:
             )
             _validate_people(args.people)
             names = [name.strip() for name in args.names.split(",")] if args.names else None
-            result = expense_data(rent, food, electricity, args.people, names)
+            categories = [("Rent", rent), ("Food", food), ("Electricity", electricity)]
+            categories.extend(parse_category_expense(value) for value in args.expense)
+            result = expense_data_by_category(categories, args.people, names)
             if args.currency:
                 result["currency"] = args.currency.strip()
             if args.json:
                 print(json.dumps(result, indent=2, ensure_ascii=False))
             else:
-                print(expense_report(rent, food, electricity, args.people, names, args.currency))
+                print(expense_report_by_category(categories, args.people, names, args.currency))
         except ValueError as exc:
             parser.error(str(exc))
         return 0
 
-    if args.json or args.names or args.currency:
-        parser.error("--json, --names and --currency require all four expense options.")
+    if args.json or args.names or args.currency or args.expense:
+        parser.error("--json, --names, --currency and --expense require all four expense options.")
     print("HOUSEHOLD RENT & EXPENSE CALCULATOR")
     print("Enter amounts without commas. Press Ctrl+C to quit.\n")
     try:

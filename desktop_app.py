@@ -6,6 +6,7 @@ from datetime import datetime
 from decimal import Decimal
 from expense_history import load_history, save_history
 from expense_settlement import calculate_settlement
+from expense_categories import expense_data_by_category
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
@@ -233,6 +234,9 @@ class ProjectApp(tk.Tk):
             field.bind("<Return>", lambda _: self.calculate())
             self.expense_fields[name] = variable
         form.columnconfigure(1, weight=1)
+        ttk.Label(tab, text="Additional categories: one per line, formatted as Category, amount (for example Internet, 800).", style="Muted.TLabel").pack(anchor="w", pady=(12, 3))
+        self.extra_expenses_input = tk.Text(tab, height=3, bg="#0f172a", fg=TEXT, insertbackground=TEXT, relief="flat", wrap="none")
+        self.extra_expenses_input.pack(fill="x")
         buttons = ttk.Frame(tab)
         buttons.pack(fill="x", pady=(14, 10))
         ttk.Button(buttons, text="Calculate", command=self.calculate).pack(side="left")
@@ -262,7 +266,16 @@ class ProjectApp(tk.Tk):
         try:
             amounts = [parse_amount(self.expense_fields[key].get()) for key in ("Rent", "Food", "Electricity")]
             people = int(self.expense_fields["People"].get().strip())
-            result = expense_data(*amounts, people)
+            categories = list(zip(("Rent", "Food", "Electricity"), amounts))
+            for line_number, line in enumerate(self.extra_expenses_input.get("1.0", "end").splitlines(), 1):
+                if not line.strip():
+                    continue
+                parts = line.rsplit(",", 1)
+                if len(parts) != 2 or not parts[0].strip():
+                    raise ValueError(f"Additional expense line {line_number}: use Category, amount.")
+                categories.append((parts[0].strip(), parse_amount(parts[1].strip())))
+            result = expense_data_by_category(categories, people)
+            result.update({name.casefold(): f"{amount:.2f}" for name, amount in categories if name.casefold() in {"rent", "food", "electricity"}})
         except (ValueError, OverflowError) as exc:
             messagebox.showerror("Invalid expense", str(exc), parent=self)
             return
@@ -315,11 +328,14 @@ class ProjectApp(tk.Tk):
         if not self.last_expense:
             return
         from decimal import Decimal
-        items = [(key, Decimal(self.last_expense[key])) for key in ("rent", "food", "electricity")]
+        categories = self.last_expense.get("categories", [])
+        items = [(item["name"], Decimal(item["amount"])) for item in categories]
         total = sum((amount for _, amount in items), Decimal(0))
         if not total:
             return
-        colors = ("#38bdf8", "#a78bfa", "#34d399")
+        colors = ("#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#fb7185", "#60a5fa", "#c084fc", "#2dd4bf")
+        colors = [colors[index % len(colors)] for index in range(len(items))]
+        self.chart.configure(height=max(90, 48 + ((len(items) + 3) // 4) * 18))
         x = 12.0
         width = max(self.chart.winfo_width() - 24, 1)
         for (key, amount), color in zip(items, colors):
@@ -328,15 +344,19 @@ class ProjectApp(tk.Tk):
                 self.chart.create_rectangle(x, 8, x + length, 38, fill=color, outline="")
             x += length
         for i, ((key, amount), color) in enumerate(zip(items, colors)):
-            x = 12 + i * 170
-            self.chart.create_rectangle(x, 57, x + 10, 69, fill=color, outline="")
-            self.chart.create_text(x + 16, 63, text=key.title() + ": " + str(amount), anchor="w", fill=TEXT)
+            column = i % 4
+            row = i // 4
+            x = 12 + column * max((width - 12) / 4, 1)
+            y = 57 + row * 18
+            self.chart.create_rectangle(x, y - 6, x + 10, y + 6, fill=color, outline="")
+            self.chart.create_text(x + 16, y, text=key.title() + ": " + str(amount), anchor="w", fill=TEXT)
 
     def copy_summary(self) -> None:
         if self.last_expense is None:
             messagebox.showinfo("Copy summary", "Calculate expenses first.", parent=self)
             return
         lines = ["Total expenses: " + self.last_expense["total"]]
+        lines.extend(f'{item["name"]}: {item["amount"]}' for item in self.last_expense.get("categories", []))
         settlement = self.last_expense.get("settlement", {})
         lines.append("")
         lines.append("Participants:")
@@ -403,6 +423,11 @@ class ProjectApp(tk.Tk):
         row = self.history[int(selected[0])]
         for label, key in (("Rent", "rent"), ("Food", "food"), ("Electricity", "electricity"), ("People", "people")):
             self.expense_fields[label].set(str(row.get(key, "")))
+        self.extra_expenses_input.delete("1.0", "end")
+        core_names = {"rent", "food", "electricity"}
+        extra_categories = [item for item in row.get("categories", []) if item.get("name", "").casefold() not in core_names]
+        if extra_categories:
+            self.extra_expenses_input.insert("1.0", "\n".join(f'{item["name"]}, {item["amount"]}' for item in extra_categories))
         self.contribution_input.delete("1.0", "end")
         participants = row.get("settlement", {}).get("participants", [])
         if participants:
@@ -427,7 +452,7 @@ class ProjectApp(tk.Tk):
             with open(path, "w", newline="", encoding="utf-8") as stream:
                 writer = csv.writer(stream)
                 writer.writerow([
-                    "Date", "Rent", "Food", "Electricity", "Total", "People",
+                    "Date", "Rent", "Food", "Electricity", "Additional Categories", "Total", "People",
                     "Shares", "Participant Payments", "Repayments",
                 ])
                 for row in self.history:
@@ -447,6 +472,7 @@ class ProjectApp(tk.Tk):
                         _spreadsheet_safe(row.get("rent", "")),
                         _spreadsheet_safe(row.get("food", "")),
                         _spreadsheet_safe(row.get("electricity", "")),
+                        _spreadsheet_safe("; ".join(f'{item.get("name", "")}: {item.get("amount", "")}' for item in row.get("categories", []) if item.get("name", "").casefold() not in {"rent", "food", "electricity"})),
                         _spreadsheet_safe(row.get("total", "")),
                         _spreadsheet_safe(row.get("people", "")),
                         _spreadsheet_safe("; ".join(row.get("shares", []))),
@@ -474,6 +500,7 @@ class ProjectApp(tk.Tk):
             self.expense_fields[key].set("")
         self.last_expense = None
         self.contribution_input.delete("1.0", "end")
+        self.extra_expenses_input.delete("1.0", "end")
         self.draw_chart()
         self.share_tree.delete(*self.share_tree.get_children())
         self.summary.set("Enter your expenses and press Calculate.")
@@ -492,8 +519,9 @@ class ProjectApp(tk.Tk):
             with open(path, "w", newline="", encoding="utf-8") as stream:
                 writer = csv.writer(stream)
                 writer.writerow(["Category", "Amount"])
-                for key in ("rent", "food", "electricity", "total"):
-                    writer.writerow([key.title(), self.last_expense[key]])
+                for category in self.last_expense.get("categories", []):
+                    writer.writerow([_spreadsheet_safe(category["name"]), category["amount"]])
+                writer.writerow(["Total", self.last_expense["total"]])
                 writer.writerow([])
                 writer.writerow(["Participant", "Paid", "Fair share", "Net balance"])
                 settlement = self.last_expense.get("settlement", {})
