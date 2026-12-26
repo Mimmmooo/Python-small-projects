@@ -46,6 +46,28 @@ python periodic_table.py Fe --json
 
 Interactive mode accepts multiple searches until you type `q`, `quit`, or `exit`.
 
+### Unequal-payment expense settlement
+
+Use the settlement tool when one or more people paid the bill upfront and you need
+a clear repayment plan. Repeat `--payment NAME=AMOUNT` once for each participant:
+
+```bash
+python expense_settlement.py --total 90 --payment Ayon=90 --payment Mim=0 --payment Rafi=0 --currency BDT
+```
+
+The report shows each person's contribution, equal share, net balance, and who
+should repay whom. Add `--json` for structured output that can be consumed by
+other scripts:
+
+```bash
+python expense_settlement.py --total 90 --payment Ayon=90 --payment Mim=0 --payment Rafi=0 --json
+```
+
+Payments must be non-negative, use at most two decimal places, and add up exactly
+to the total. Participant names are trimmed and must be unique (case-insensitive).
+The settlement calculation uses exact decimal arithmetic and assigns any
+remainder cents in participant order, matching the household calculator.
+
 ### Expense calculator
 
 ```bash
