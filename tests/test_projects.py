@@ -10,7 +10,7 @@ from expense_history import load_history, save_history
 
 from rent_calculator import expense_data, expense_report, parse_amount, split_expenses
 from periodic_table import element_data, find_element, format_property, periodictable
-from periodic_layout import element_category, periodic_positions, validate_periodic_positions
+from periodic_layout import element_category, elements_in_category, periodic_positions, validate_periodic_positions
 from expense_settlement import calculate_settlement
 
 
@@ -27,6 +27,17 @@ class PeriodicLayoutTests(unittest.TestCase):
         self.assertEqual(element_category(26), "transition metal")
         self.assertEqual(element_category(54), "noble gas")
         self.assertEqual(element_category(92), "actinide")
+
+    def test_family_filter_returns_expected_elements(self):
+        self.assertEqual(elements_in_category("noble gas"), (2, 10, 18, 36, 54, 86, 118))
+        self.assertIn(26, elements_in_category("transition metal"))
+        self.assertNotIn(26, elements_in_category("alkali metal"))
+
+    def test_unknown_family_is_rejected(self):
+        for category in ("unknown", "", None):
+            with self.subTest(category=category):
+                with self.assertRaises(ValueError):
+                    elements_in_category(category)
 
     def test_invalid_atomic_number(self):
         for number in (0, 119):
