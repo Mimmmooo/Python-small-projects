@@ -11,6 +11,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from periodic_table import element_data, find_element, require_periodictable
+from element_comparison import compare_elements
 from periodic_layout import CATEGORY_COLORS, element_category, periodic_positions
 from rent_calculator import expense_data, parse_amount
 
@@ -88,11 +89,12 @@ class ProjectApp(tk.Tk):
         ttk.Button(controls, text="Search", command=self.search_elements).pack(side="left")
         ttk.Button(controls, text="Show all", command=self.show_all_elements).pack(side="left", padx=(8, 0))
         ttk.Button(controls, text="2D Periodic Table", command=self.open_periodic_table).pack(side="left", padx=(8, 0))
+        ttk.Button(controls, text="Compare 2", command=self.compare_selected_elements).pack(side="left", padx=(8, 0))
         entry.bind("<Return>", lambda _: self.search_elements())
         columns = ("number", "symbol", "name", "mass")
         wrapper = ttk.Frame(tab)
         wrapper.pack(fill="both", expand=True, pady=14)
-        self.element_tree = ttk.Treeview(wrapper, columns=columns, show="headings", selectmode="browse")
+        self.element_tree = ttk.Treeview(wrapper, columns=columns, show="headings", selectmode="extended")
         for key, label, width in (("number", "#", 70), ("symbol", "Symbol", 100), ("name", "Element", 220), ("mass", "Mass (u)", 130)):
             self.element_tree.heading(key, text=label)
             self.element_tree.column(key, width=width, anchor="center" if key != "name" else "w")
@@ -140,6 +142,39 @@ class ProjectApp(tk.Tk):
         except (RuntimeError, ValueError) as exc:
             self.element_details.set(str(exc))
             messagebox.showerror("Element Explorer", str(exc), parent=self)
+
+    def compare_selected_elements(self) -> None:
+        selected = self.element_tree.selection()
+        if len(selected) != 2:
+            messagebox.showinfo(
+                "Compare elements", "Select exactly two elements from the list first.", parent=self
+            )
+            return
+        try:
+            first = element_data(find_element(selected[0]))
+            second = element_data(find_element(selected[1]))
+            rows = compare_elements(first, second)
+        except (RuntimeError, ValueError) as exc:
+            messagebox.showerror("Compare elements", str(exc), parent=self)
+            return
+        window = tk.Toplevel(self)
+        window.title(f'Compare {first["name"]} and {second["name"]}')
+        window.configure(bg=BG)
+        window.geometry("650x300")
+        ttk.Label(window, text="Element comparison", style="Title.TLabel").pack(
+            anchor="w", padx=16, pady=(14, 10)
+        )
+        columns = ("property", "first", "second")
+        tree = ttk.Treeview(window, columns=columns, show="headings", height=6)
+        for key, label, width in (
+            ("property", "Property", 190), ("first", first["name"], 200),
+            ("second", second["name"], 200),
+        ):
+            tree.heading(key, text=label)
+            tree.column(key, width=width, anchor="center")
+        for row in rows:
+            tree.insert("", "end", values=(row["property"], row["first"], row["second"]))
+        tree.pack(fill="both", expand=True, padx=16, pady=(0, 16))
 
     def select_element(self, _event=None) -> None:
         selection = self.element_tree.selection()

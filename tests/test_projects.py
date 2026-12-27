@@ -12,6 +12,28 @@ from rent_calculator import expense_data, expense_report, parse_amount, split_ex
 from periodic_table import element_data, find_element, format_property, periodictable
 from periodic_layout import element_category, elements_in_category, periodic_positions, validate_periodic_positions
 from expense_settlement import calculate_settlement
+from element_comparison import compare_elements
+
+
+class ElementComparisonTests(unittest.TestCase):
+    def test_compares_element_properties(self):
+        first = {"atomic_number": 1, "name": "Hydrogen", "symbol": "H",
+                 "atomic_mass_u": 1.008, "density_g_cm3": 0.00008988}
+        second = {"atomic_number": 2, "name": "Helium", "symbol": "He",
+                  "atomic_mass_u": 4.0026, "density_g_cm3": 0.0001785}
+        rows = compare_elements(first, second)
+        self.assertEqual(len(rows), 5)
+        self.assertEqual(rows[0], {"property": "Atomic number", "first": "1", "second": "2"})
+        self.assertEqual(rows[3]["property"], "Atomic mass (u)")
+
+    def test_missing_properties_are_shown_as_unavailable(self):
+        first = {"atomic_number": 1, "name": "Hydrogen", "symbol": "H",
+                 "atomic_mass_u": None, "density_g_cm3": None}
+        second = {"atomic_number": 2, "name": "Helium", "symbol": "He",
+                  "atomic_mass_u": 4.0026, "density_g_cm3": None}
+        rows = compare_elements(first, second)
+        self.assertEqual(rows[3]["first"], "Not available")
+        self.assertEqual(rows[4]["second"], "Not available")
 
 
 class PeriodicLayoutTests(unittest.TestCase):
