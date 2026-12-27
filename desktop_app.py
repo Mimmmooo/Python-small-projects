@@ -5,6 +5,7 @@ import csv
 from datetime import datetime
 from decimal import Decimal
 from expense_history import load_history, save_history
+from expense_reports import format_monthly_report
 from expense_settlement import calculate_settlement
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
@@ -370,6 +371,7 @@ class ProjectApp(tk.Tk):
         ttk.Button(actions, text="Restore selected", command=self.restore_history).pack(side="left")
         ttk.Button(actions, text="Export history", command=self.export_history).pack(side="left", padx=10)
         ttk.Button(actions, text="Clear history", command=self.clear_history).pack(side="left", padx=10)
+        ttk.Button(actions, text="Monthly report", command=self.show_monthly_report).pack(side="left", padx=10)
         self.history_summary = tk.StringVar(value="")
         ttk.Label(self.history_tab, textvariable=self.history_summary, style="Muted.TLabel").pack(anchor="w", pady=(10, 0))
         self.refresh_history()
@@ -412,6 +414,13 @@ class ProjectApp(tk.Tk):
             ]
             self.contribution_input.insert("1.0", "\n".join(restored_lines))
         self.tabs.select(self.expense_tab)
+
+    def show_monthly_report(self) -> None:
+        if not self.history:
+            messagebox.showinfo("Monthly report", "There is no saved expense history yet.", parent=self)
+            return
+        report = format_monthly_report(self.history)
+        messagebox.showinfo("Monthly expense report", report, parent=self)
 
     def export_history(self) -> None:
         if not self.history:
