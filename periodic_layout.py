@@ -65,3 +65,10 @@ def validate_periodic_positions() -> bool:
         and set(positions) == set(range(1, 119))
         and len(set(positions.values())) == 118
     )
+
+
+def elements_in_category(category: str) -> tuple[int, ...]:
+    """Return atomic numbers in a known element family, in atomic order."""
+    if not isinstance(category, str) or category not in CATEGORIES:
+        raise ValueError(f"Unknown element family: {category!r}.")
+    return tuple(sorted(CATEGORIES[category]))

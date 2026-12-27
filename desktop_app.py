@@ -172,9 +172,20 @@ class ProjectApp(tk.Tk):
                  font=("DejaVu Sans", 19, "bold")).pack(anchor="w", padx=18, pady=(14, 2))
         tk.Label(window, text="Select any element to inspect its properties.",
                  bg=BG, fg=MUTED).pack(anchor="w", padx=18, pady=(0, 10))
+        filter_bar = tk.Frame(window, bg=BG)
+        filter_bar.pack(fill="x", padx=16, pady=(0, 4))
+        tk.Label(filter_bar, text="Filter by family:", bg=BG, fg=TEXT).pack(side="left")
+        family_filter = tk.StringVar(value="All families")
+        family_options = ["All families", *CATEGORY_COLORS.keys()]
+        family_menu = ttk.Combobox(filter_bar, textvariable=family_filter,
+                                   values=family_options, state="readonly", width=25)
+        family_menu.pack(side="left", padx=8)
+        family_count = tk.Label(filter_bar, text="118 elements", bg=BG, fg=MUTED)
+        family_count.pack(side="left", padx=8)
         grid = tk.Frame(window, bg=BG)
         grid.pack(fill="both", expand=True, padx=14, pady=8)
         positions = periodic_positions()
+        element_tiles = {}
         for column in range(18):
             grid.columnconfigure(column, weight=1, uniform="element")
         for row in range(9):
@@ -190,10 +201,23 @@ class ProjectApp(tk.Tk):
                 command=lambda n=number: self.show_table_element(n),
             )
             tile.grid(row=row, column=column, sticky="nsew", padx=2, pady=2)
+            element_tiles[number] = (tile, category)
             tile.bind("<Enter>", lambda _event, w=tile, e=element, c=category:
                       w.configure(text=f"{e.name.title()}\n{e.symbol}\n{c}"))
             tile.bind("<Leave>", lambda _event, w=tile, e=element, n=number:
                       w.configure(text=f"{n}\n{e.symbol}"))
+        def apply_family_filter(_event=None) -> None:
+            selected = family_filter.get()
+            visible = 0
+            for tile, category in element_tiles.values():
+                if selected == "All families" or category == selected:
+                    tile.grid()
+                    visible += 1
+                else:
+                    tile.grid_remove()
+            family_count.configure(text=f"{visible} element(s)")
+
+        family_menu.bind("<<ComboboxSelected>>", apply_family_filter)
         legend = tk.Frame(window, bg=BG)
         legend.pack(fill="x", padx=16, pady=(4, 14))
         for category, color in CATEGORY_COLORS.items():
